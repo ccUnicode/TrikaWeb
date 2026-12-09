@@ -2,7 +2,7 @@
 export interface Props {
   name: string;
   avatarSrc?: string | null | undefined;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'sm' | 'card' | 'md' | 'lg' | 'xl';
   class?: string;
 }
 
@@ -28,6 +28,7 @@ const initials = getInitials(name);
 // Size mappings
 const sizeClasses = {
   sm: 'h-12 w-12 text-sm',
+  card: 'h-14 w-14 shrink-0 text-lg',
   md: 'h-28 w-28 sm:h-40 sm:w-40 text-2xl',
   lg: 'h-48 w-48 sm:h-52 sm:w-52 text-4xl',
   xl: 'h-56 w-56 sm:h-64 sm:w-64 text-5xl',
@@ -65,13 +66,13 @@ const hasAvatar = Boolean(resolvedAvatar);
       onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
     />
     <div
-      class="hidden w-full h-full items-center justify-center bg-gradient-to-br from-global-primary/20 to-global-primary/40 text-global-text font-bold"
+      class="hidden w-full h-full items-center justify-center bg-[rgb(var(--global-primary)/0.3)] text-global-text font-bold"
       style="display: none;"
     >
       {initials}
     </div>
   ) : (
-    <div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-global-primary/20 to-global-primary/40 text-global-text font-bold">
+    <div class="w-full h-full flex items-center justify-center bg-[rgb(var(--global-primary)/0.3)] text-global-text font-bold">
       {initials}
     </div>
   )}

@@ -17,6 +17,10 @@ export interface Props {
   modality?: string;
   variant?: "compact" | "detailed"; // New prop for layout variant
   courses?: string[];
+  /** Nombre del curso principal (solo variante compact) */
+  primaryCourseName?: string;
+  /** Cantidad de reseñas (solo variante compact) */
+  reviewCount?: number;
 }
 
 const {
@@ -34,209 +38,204 @@ const {
   modality,
   variant = "compact",
   courses,
+  primaryCourseName,
+  reviewCount,
 } = Astro.props as Props;
 
 const safeRating = Math.max(0, Math.min(5, Math.round(rating)));
 const stars = Array.from({ length: 5 });
+const isCompact = variant === "compact";
 
-// Different wrapper classes based on variant
-const wrapperClass =
-  variant === "detailed"
-    ? `h-full bg-global-card rounded-xl p-6 flex flex-col items-center gap-4 text-center transition-all duration-300 hover:scale-[1.03] hover:shadow-lg hover:border-global-primary/30 border border-transparent${extraClass ? " " + extraClass : ""}`
-    : `h-full bg-global-card rounded-xl px-2 lg:px-0 py-6 flex flex-col items-center gap-4 text-center transition-all duration-300 hover:scale-[1.03] hover:shadow-lg hover:border-global-primary/30 border border-transparent${extraClass ? " " + extraClass : ""}`;
+// "Apellidos, Nombres" -> apellidos en negrita y nombres debajo (sin cortar el nombre)
+const [lastNames, firstNames] = name.includes(",")
+  ? (name.split(/,(.*)/s).map((part) => part.trim()) as [string, string])
+  : [name.trim(), ""];
+
+// Cursos: máximo 3 chips y un "+N" con el resto
+const MAX_COURSE_CHIPS = 3;
+const courseList = courses ?? [];
+const visibleCourses = courseList.slice(0, MAX_COURSE_CHIPS);
+const hiddenCourses = courseList.length - visibleCourses.length;
+
+const hasReviews = typeof reviewCount === "number" && reviewCount > 0;
+const ratingLabel = hasReviews
+  ? `Calificación ${rating.toFixed(1)} de 5, ${reviewCount} ${reviewCount === 1 ? "reseña" : "reseñas"}`
+  : `Calificación: ${safeRating} de 5`;
+
+const baseClass =
+  "h-full bg-global-card rounded-xl flex flex-col transition-all duration-300 hover:scale-[1.03] hover:shadow-lg hover:border-global-primary/30 border border-transparent";
+const wrapperClass = isCompact
+  ? `${baseClass} p-4 gap-3 text-left${extraClass ? " " + extraClass : ""}`
+  : `${baseClass} p-6 items-center gap-4 text-center${extraClass ? " " + extraClass : ""}`;
+
+const Wrapper = href ? "a" : "div";
+const wrapperProps = href
+  ? {
+      href,
+      "aria-label": `Ver perfil de ${name}`,
+      class:
+        wrapperClass +
+        " focus:outline-none focus-visible:ring-2 focus-visible:ring-[#51A624]",
+    }
+  : { class: wrapperClass };
 ---
 
-{
-  href ? (
-    <a
-      href={href}
-      class={
-        wrapperClass +
-        " focus:outline-none focus-visible:ring-2 focus-visible:ring-[#51A624]"
-      }
-      aria-label={`Ver perfil de ${name}`}
-    >
-      <TeacherAvatar name={name} avatarSrc={avatarSrc} size="md" />
-
-      <div class="space-y-2 w-full flex-1 flex flex-col justify-center">
-        <h3
-          class="text-xl md:text-2xl font-semibold text-global-text truncate px-4"
-          title={name}
-        >
-          {name}
-        </h3>
-        {variant === "detailed" ? (
-          <p class="text-sm text-global-text-muted leading-relaxed max-h-24 overflow-y-auto px-2 teacher-scroll text-justify">
-            {role}
-          </p>
-        ) : (
-          <div class="flex flex-col gap-2 w-full px-4 min-h-[60px]">
-            <div class="flex items-center justify-center gap-2 flex-wrap text-center">
-              {courses && courses.length > 0 ? (
-                courses.map((course) => (
-                  <span class="inline-flex items-center rounded-md border border-global-border px-2 py-0.5 text-xs font-medium text-global-text-muted hover:border-global-primary transition-colors">
-                    {course}
-                  </span>
-                ))
-              ) : (
-                <span class="text-sm md:text-base font-medium text-global-text-muted">
-                  {role}
-                </span>
-              )}
-            </div>
-
-            {modality && (
-              <div class="flex items-center justify-center gap-2 flex-wrap">
-                {modality.includes("T") && (
-                  <span class="text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full dark:bg-blue-900 dark:text-blue-200">
-                    Teoría
-                  </span>
-                )}
-                {modality.includes("P") && (
-                  <span class="text-xs bg-green-100 text-green-800 px-2 py-0.5 rounded-full dark:bg-green-900 dark:text-green-200">
-                    Práctica
-                  </span>
-                )}
-                {modality.includes("L") && (
-                  <span class="text-xs bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full dark:bg-purple-900 dark:text-purple-200">
-                    Lab
-                  </span>
-                )}
-              </div>
+<Wrapper {...wrapperProps}>
+  {
+    isCompact ? (
+      <>
+        <div class="flex items-center gap-3">
+          <TeacherAvatar name={name} avatarSrc={avatarSrc} size="card" />
+          <div class="min-w-0">
+            <h3
+              class="text-base font-bold leading-5 text-global-text line-clamp-2"
+              title={name}
+            >
+              {lastNames}
+            </h3>
+            {firstNames && (
+              <p class="mt-0.5 truncate text-sm text-global-text-muted">
+                {firstNames}
+              </p>
             )}
           </div>
-        )}
-      </div>
+        </div>
 
-      <div
-        class="flex items-center gap-2"
-        aria-label={`Calificación: ${safeRating} de 5`}
-      >
-        {ratingStyle === "stars"
-          ? stars.map((_, i) => (
+        <div class="flex min-h-[24px] flex-wrap items-center gap-2">
+          {visibleCourses.length > 0 ? (
+            <>
+              {visibleCourses.map((course) => (
+                <span class="inline-flex items-center rounded-md border border-global-border bg-global-surface px-2 py-1 text-xs font-bold text-global-text">
+                  {course}
+                </span>
+              ))}
+              {hiddenCourses > 0 && (
+                <span class="text-xs font-semibold text-global-text-muted">
+                  +{hiddenCourses} más
+                </span>
+              )}
+            </>
+          ) : (
+            <span class="text-sm font-medium text-global-text-muted">
+              {role}
+            </span>
+          )}
+          {primaryCourseName && (
+            <span class="min-w-0 basis-full truncate text-sm text-global-text-muted">
+              {primaryCourseName}
+            </span>
+          )}
+        </div>
+
+        <div class="flex min-h-[24px] flex-wrap items-center gap-2">
+          {modality?.includes("T") && (
+            <span class="rounded-md bg-blue-700 px-2 py-0.5 text-xs font-semibold text-white">
+              Teoría
+            </span>
+          )}
+          {modality?.includes("P") && (
+            <span class="rounded-md bg-amber-700 px-2 py-0.5 text-xs font-semibold text-white">
+              Práctica
+            </span>
+          )}
+          {modality?.includes("L") && (
+            <span class="rounded-md bg-teal-700 px-2 py-0.5 text-xs font-semibold text-white">
+              Lab
+            </span>
+          )}
+        </div>
+
+        <div class="mt-auto flex flex-wrap items-center gap-2" role="img" aria-label={ratingLabel}>
+          <div class="flex items-center gap-0.5">
+            {stars.map((_, i) => (
               <IconStar
-                size={18}
+                size={16}
                 filled={i < safeRating}
                 class="text-global-primary"
               />
-            ))
-          : stars.map((_, i) => (
-              <span
-                class={
-                  i < safeRating
-                    ? "block h-3.5 w-3.5 rounded-sm bg-global-primary"
-                    : "block h-3.5 w-3.5 rounded-sm border border-global-border"
-                }
-              />
             ))}
-      </div>
+          </div>
+          {hasReviews ? (
+            <>
+              <span class="text-sm font-bold text-global-text">
+                {rating.toFixed(1)}
+              </span>
+              <span class="text-xs text-global-text-muted">
+                ({reviewCount} {reviewCount === 1 ? "reseña" : "reseñas"})
+              </span>
+            </>
+          ) : (
+            <span class="text-xs text-global-text-muted">Sin reseñas aún</span>
+          )}
+        </div>
 
-      <div class="pt-2">
         {openId ? (
           <button
             id={openId}
-            class="inline-flex items-center justify-center rounded-2xl bg-global-primary hover:bg-global-primary-hover px-4 py-2 text-[15px] font-semibold text-global-text focus:outline-none focus-visible:ring-2 focus-visible:ring-[#51A624]"
+            class="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-global-border px-4 text-sm font-semibold text-global-text transition-colors hover:border-global-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[#51A624]"
           >
             {buttonLabel}
           </button>
-        ) : showButton ? (
-          <span class="inline-flex items-center justify-center rounded-2xl bg-global-primary px-4 py-2 text-[15px] font-semibold text-global-text">
+        ) : href || showButton ? (
+          <span class="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-global-border px-4 text-sm font-semibold text-global-text">
             {buttonLabel}
           </span>
         ) : null}
-      </div>
-    </a>
-  ) : (
-    <div class={wrapperClass}>
-      <TeacherAvatar name={name} avatarSrc={avatarSrc} size="md" />
+      </>
+    ) : (
+      <>
+        <TeacherAvatar name={name} avatarSrc={avatarSrc} size="md" />
 
-      <div class="space-y-2 w-full flex-1 flex flex-col justify-center">
-        <h3
-          class="text-xl md:text-2xl font-semibold text-global-text truncate px-4"
-          title={name}
-        >
-          {name}
-        </h3>
-        {variant === "detailed" ? (
+        <div class="space-y-2 w-full flex-1 flex flex-col justify-center">
+          <h3
+            class="text-xl md:text-2xl font-semibold text-global-text truncate px-4"
+            title={name}
+          >
+            {name}
+          </h3>
           <p class="text-sm text-global-text-muted leading-relaxed max-h-24 overflow-y-auto px-2 teacher-scroll text-justify">
             {role}
           </p>
-        ) : (
-          <div class="flex flex-col gap-1 w-full px-4 min-h-[20px]">
-            <div class="flex items-center justify-center gap-2 flex-wrap text-center">
-              {courses && courses.length > 0 ? (
-                courses.map((course) => (
-                  <span class="inline-flex items-center rounded-md border border-global-border px-2 py-0.5 text-xs font-medium text-global-text-muted hover:border-global-primary transition-colors">
-                    {course}
-                  </span>
-                ))
-              ) : (
-                <span class="text-sm md:text-base font-medium text-global-text-muted">
-                  {role}
-                </span>
-              )}
-            </div>
+        </div>
 
-            {modality && (
-              <div class="flex items-center justify-center gap-2 flex-wrap">
-                {modality.includes("T") && (
-                  <span class="text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full dark:bg-blue-900 dark:text-blue-200">
-                    Teoría
-                  </span>
-                )}
-                {modality.includes("P") && (
-                  <span class="text-xs bg-green-100 text-green-800 px-2 py-0.5 rounded-full dark:bg-green-900 dark:text-green-200">
-                    Práctica
-                  </span>
-                )}
-                {modality.includes("L") && (
-                  <span class="text-xs bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full dark:bg-purple-900 dark:text-purple-200">
-                    Lab
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+        <div
+          class="flex items-center gap-2"
+          aria-label={`Calificación: ${safeRating} de 5`}
+        >
+          {ratingStyle === "stars"
+            ? stars.map((_, i) => (
+                <IconStar
+                  size={18}
+                  filled={i < safeRating}
+                  class="text-global-primary"
+                />
+              ))
+            : stars.map((_, i) => (
+                <span
+                  class={
+                    i < safeRating
+                      ? "block h-3.5 w-3.5 rounded-sm bg-global-primary"
+                      : "block h-3.5 w-3.5 rounded-sm border border-global-border"
+                  }
+                />
+              ))}
+        </div>
 
-      <div
-        class="flex items-center gap-2"
-        aria-label={`Calificación: ${safeRating} de 5`}
-      >
-        {ratingStyle === "stars"
-          ? stars.map((_, i) => (
-              <IconStar
-                size={18}
-                filled={i < safeRating}
-                class="text-global-primary"
-              />
-            ))
-          : stars.map((_, i) => (
-              <span
-                class={
-                  i < safeRating
-                    ? "block h-3.5 w-3.5 rounded-sm bg-global-primary"
-                    : "block h-3.5 w-3.5 rounded-sm border border-global-border"
-                }
-              />
-            ))}
-      </div>
-
-      <div class="pt-2">
-        {openId ? (
-          <button
-            id={openId}
-            class="inline-flex items-center justify-center rounded-2xl bg-global-primary hover:bg-global-primary-hover px-4 py-2 text-[15px] font-semibold text-global-text focus:outline-none focus-visible:ring-2 focus-visible:ring-[#51A624]"
-          >
-            {buttonLabel}
-          </button>
-        ) : showButton ? (
-          <span class="inline-flex cursor-default items-center justify-center rounded-2xl bg-global-primary px-4 py-2 text-[15px] font-semibold text-global-text opacity-70">
-            {buttonLabel}
-          </span>
-        ) : null}
-      </div>
-    </div>
-  )
-}
+        <div class="pt-2">
+          {openId ? (
+            <button
+              id={openId}
+              class="inline-flex items-center justify-center rounded-2xl bg-global-primary hover:bg-global-primary-hover px-4 py-2 text-[15px] font-semibold text-global-text focus:outline-none focus-visible:ring-2 focus-visible:ring-[#51A624]"
+            >
+              {buttonLabel}
+            </button>
+          ) : showButton ? (
+            <span class="inline-flex items-center justify-center rounded-2xl bg-global-primary px-4 py-2 text-[15px] font-semibold text-global-text">
+              {buttonLabel}
+            </span>
+          ) : null}
+        </div>
+      </>
+    )
+  }
+</Wrapper>
