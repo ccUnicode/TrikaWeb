@@ -437,10 +437,12 @@ const homePlans = Array.from(uniqueHomeSpecialties.values());
                         role={teacher.courses?.[0]?.code ?? "Profesor"}
                         courses={teacher.courses?.map((c) => c.code) ?? []}
                         modality={teacher.courses?.[0]?.modality ?? undefined}
+                        primaryCourseName={teacher.courses?.[0]?.name}
                         rating={teacher.avg_overall ?? 0}
+                        reviewCount={teacher.rating_count}
                         avatarSrc={teacher.avatar_url ?? undefined}
                         href={`/profesores/${teacher.id}`}
-                        buttonLabel="Calificar"
+                        buttonLabel="Ver reseñas"
                       />
                     </article>
                   ))}

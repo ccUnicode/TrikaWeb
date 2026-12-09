@@ -77,10 +77,12 @@ const teachers = await getTeachers();
                 role={teacher.courses?.[0]?.code ?? "Profesor"}
                 courses={teacher.courses?.map((c) => c.code) ?? []}
                 modality={teacher.courses?.[0]?.modality ?? undefined}
+                primaryCourseName={teacher.courses?.[0]?.name}
                 rating={teacher.avg_overall ?? 0}
+                reviewCount={teacher.rating_count}
                 avatarSrc={teacher.avatar_url || "/img/fallback_teacher.jpeg"}
                 href={`/profesores/${teacher.id}`}
-                buttonLabel="Ver perfil"
+                buttonLabel="Ver reseñas"
               />
             </article>
           ))}
