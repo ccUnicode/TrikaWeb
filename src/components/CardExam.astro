@@ -11,9 +11,19 @@ export interface Props {
   evaluacion?: string;
   href?: string;
   isLoggedIn?: boolean;
+  /** Métrica del pie de tarjeta. Por defecto: vistas si hay, si no dificultad. */
+  metric?: "views" | "difficulty";
 }
-const { sheet, ciclo, profesor, tieneSolucion, evaluacion, href, isLoggedIn = false } =
-  Astro.props as Props;
+const {
+  sheet,
+  ciclo,
+  profesor,
+  tieneSolucion,
+  evaluacion,
+  href,
+  isLoggedIn = false,
+  metric,
+} = Astro.props as Props;
 
 const courseLabel =
   sheet?.course_name ?? sheet?.course_code ?? profesor ?? "Curso";
@@ -29,6 +39,22 @@ const teacherLabel = sheet?.teacher_hint ?? profesor ?? null;
 const showTeacherBadge = teacherLabel
   && teacherLabel.toLowerCase() !== "todos los profesores"
   && teacherLabel.toLowerCase() !== "todos";
+
+// Métricas del pie de tarjeta
+const formatCount = (n: number) =>
+  n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(n);
+const views = sheet?.view_count ?? null;
+const difficulty = sheet?.avg_difficulty ?? null;
+const votes = sheet?.rating_count ?? 0;
+const metricMode =
+  metric ??
+  (views != null && views > 0
+    ? "views"
+    : difficulty != null && votes > 0
+      ? "difficulty"
+      : "views");
+const difficultyPct =
+  difficulty != null ? Math.max(0, Math.min(100, (difficulty / 5) * 100)) : 0;
 
 let thumbUrl: string | null = null;
 if (sheet?.thumb_storage_path) {
@@ -69,111 +95,180 @@ if (sheet?.thumb_storage_path) {
   }
 }
 
-/* 2. Definimos los iconos (los metemos aqui) */
-const checkIcon = `
-<div class="group relative flex items-center justify-center">
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-7 h-7 text-green-500">
-    <path fill-rule="evenodd" d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12zm13.36-1.814a.75.75 0 10-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.14-.094l3.75-5.25z" clip-rule="evenodd" />
-  </svg>
-  <span class="absolute bottom-full mb-1 left-1/2 -translate-x-1/2 px-2 py-1 bg-gray-900 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap shadow-lg z-20">
-    Tiene solucionario
-  </span>
-</div>
-`;
-const noCheckIcon = `
-<div class="group relative flex items-center justify-center">
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-7 h-7 text-gray-500">
-    <path fill-rule="evenodd" d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75s4.365 9.75 9.75 9.75 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25zm3 10.5a.75.75 0 000-1.5H9a.75.75 0 000 1.5h6z" clip-rule="evenodd" />
-  </svg>
-  <span class="absolute bottom-full mb-1 left-1/2 -translate-x-1/2 px-2 py-1 bg-gray-900 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap shadow-lg z-20">
-    No tiene solucionario
-  </span>
-</div>
-`;
 ---
 
 <div
-  class="relative transition-transform hover:scale-105 isolate"
+  class="relative isolate h-full transition-transform duration-200 hover:-translate-y-1"
   data-fav-card
 >
   <button
     type="button"
-    class="absolute right-3 top-3 z-50 inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/20 text-white/80 backdrop-blur-sm transition hover:scale-110 hover:bg-black/40 hover:text-global-primary cursor-pointer"
+    class="absolute right-2 top-2 z-50 inline-flex h-11 w-11 items-center justify-center text-white/80 transition hover:text-global-primary cursor-pointer"
     data-fav-btn
     data-sheet-id={sheet?.id}
     data-is-logged-in={isLoggedIn ? "true" : "false"}
     aria-label="Guardar plancha"
     aria-pressed="false"
   >
-    <svg
-      class="h-6 w-6 drop-shadow-md"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
+    <span
+      class="flex h-[34px] w-[34px] items-center justify-center rounded-full border border-white/35 bg-black/70 transition hover:scale-110"
     >
-      <path
-        d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"
-      ></path>
-    </svg>
+      <svg
+        class="h-4 w-4"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path
+          d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"
+        ></path>
+      </svg>
+    </span>
   </button>
 
   <a
     href={resolvedHref}
-    class="flex w-full h-auto flex-col gap-2 rounded-lg bg-global-card p-4 shadow-lg"
+    class="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-global-border bg-global-card shadow-lg"
   >
-    {
-      thumbUrl ? (
-        <img
-          src={thumbUrl}
-          alt={`Miniatura de ${courseLabel}`}
-          class="w-full aspect-3/2 rounded object-cover object-top mb-4 bg-global-bg"
-          loading="lazy"
-        />
-      ) : (
-        <div class="w-full aspect-3/2 rounded bg-global-bg mb-4" />
-      )
-    }
-
-    <div class="flex items-center pr-2 justify-between -mt-2">
-      <span class="text-base md:text-lg font-semibold text-global-text"
-        >{courseLabel}</span
-      >
-
+    <div class="relative m-2 aspect-3/2 overflow-hidden rounded-xl bg-global-bg">
       {
-        hasSolution ? (
-          <Fragment set:html={checkIcon} />
+        thumbUrl ? (
+          <img
+            src={thumbUrl}
+            alt={`Miniatura de ${courseLabel}`}
+            class="h-full w-full object-cover object-top"
+            loading="lazy"
+          />
         ) : (
-          <Fragment set:html={noCheckIcon} />
+          <div class="flex h-full w-full flex-col items-center justify-center gap-2 text-global-text-muted">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-7 w-7"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+              <path d="M14 3v5h5" />
+              <path d="M9 13h6M9 17h4" />
+            </svg>
+            <span class="text-xs font-medium">Vista previa no disponible</span>
+          </div>
+        )
+      }
+      {
+        showTeacherBadge && (
+          <span class="absolute bottom-2 left-2 inline-flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-md border border-purple-400 bg-purple-700 px-2 py-0.5 text-[11px] font-semibold text-white">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-3 w-3 shrink-0"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1" />
+            </svg>
+            <span class="truncate">{teacherLabel}</span>
+          </span>
         )
       }
     </div>
-    {
-      examLabel ? (
-        <div class="flex items-center justify-between gap-2 pr-2 text-sm md:text-base">
-          <span class="font-semibold text-global-text-muted">{examLabel}</span>
-          <span class="text-global-text-muted">{cycleLabel}</span>
-        </div>
-      ) : (
-        <span class="text-sm md:text-base font-medium text-global-text-muted">
+
+    <div class="flex flex-1 flex-col gap-3 px-3.5 pb-3.5 pt-1">
+      <span
+        class="line-clamp-2 min-h-10 text-[15px] font-bold leading-5 text-global-text"
+        >{courseLabel}</span
+      >
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        {
+          examLabel && (
+            <span class="rounded-md bg-[rgb(var(--global-border))] px-2 py-1 text-xs font-bold text-global-text">
+              {examLabel}
+            </span>
+          )
+        }
+        <span class="rounded-md border border-global-border px-2 py-1 text-xs font-medium text-global-text-muted">
           {cycleLabel}
         </span>
-      )
-    }
-    {
-      showTeacherBadge && (
-        <div class="flex items-center gap-1.5 mt-0.5">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-purple-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-          </svg>
-          <span class="text-xs text-purple-400 font-medium truncate">
-            {teacherLabel}
-          </span>
-        </div>
-      )
-    }
+      </div>
+
+      <div class="mt-auto flex min-h-6 flex-wrap items-center justify-between gap-x-2 gap-y-2">
+        {
+          metricMode === "difficulty" && difficulty != null && votes > 0 ? (
+            <div
+              class="flex items-center gap-2 whitespace-nowrap text-xs font-medium text-global-text-muted"
+              role="img"
+              aria-label={`Dificultad ${difficulty.toFixed(1)} de 5, ${votes} ${votes === 1 ? "voto" : "votos"}`}
+            >
+              <div class="h-1.5 w-11 shrink-0 rounded-full bg-[rgb(var(--global-border))]">
+                <div
+                  class="h-1.5 rounded-full bg-amber-500"
+                  style={`width: ${difficultyPct}%`}
+                />
+              </div>
+              <span>
+                {difficulty.toFixed(1)} · {votes} {votes === 1 ? "voto" : "votos"}
+              </span>
+            </div>
+          ) : (
+            <div class="flex items-center gap-2 whitespace-nowrap text-xs font-medium text-global-text-muted">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-3.5 w-3.5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              <span>
+                {views != null && views > 0
+                  ? `${formatCount(views)} vistas`
+                  : "Sin vistas aún"}
+              </span>
+            </div>
+          )
+        }
+        {
+          hasSolution && (
+            <span class="inline-flex shrink-0 items-center gap-1 rounded-md bg-green-700 px-2 py-0.5 text-[11px] font-semibold text-white">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-3 w-3"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M5 12l5 5 9-10" />
+              </svg>
+              Solucionario
+            </span>
+          )
+        }
+      </div>
+    </div>
   </a>
 </div>
 

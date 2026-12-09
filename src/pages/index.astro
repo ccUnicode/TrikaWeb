@@ -133,48 +133,82 @@ const homePlans = Array.from(uniqueHomeSpecialties.values());
         </div>
       </div>
 
-      <div id="planchas-content" class="w-full flex flex-col gap-9">
-        <!-- Más visitadas section -->
-        <div id="section-popular" class="w-full transition-all duration-300">
-          <div class="flex gap-4 items-center">
-          <!-- Left arrow -->
-          <button
-            id="prev-popular"
-            class="hidden md:flex items-center justify-center w-8 h-8 rounded-full bg-global-card/50 hover:bg-global-border transition-colors flex-shrink-0 cursor-pointer"
-            aria-label="Anterior"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
+      <div
+        role="group"
+        aria-label="Filtros rápidos"
+        class="flex w-full flex-wrap gap-2"
+        id="plancha-chips"
+      >
+        {
+          [
+            { id: "todos", label: "Todos" },
+            { id: "sol", label: "Con solucionario" },
+            { id: "pc", label: "Prácticas (PC)" },
+            { id: "ep", label: "Parcial (EP)" },
+            { id: "ef", label: "Final (EF)" },
+            { id: "sus", label: "Sustitutorio" },
+          ].map((chip) => (
+            <button
+              type="button"
+              data-chip={chip.id}
+              aria-pressed={chip.id === "todos" ? "true" : "false"}
+              class:list={[
+                "plancha-chip h-11 cursor-pointer rounded-full border px-4 text-sm font-semibold transition hover:border-global-primary",
+                chip.id === "todos"
+                  ? "border-global-primary bg-global-primary text-black"
+                  : "border-global-border bg-global-card text-global-text",
+              ]}
             >
-              <polyline points="15 18 9 12 15 6"></polyline>
-            </svg>
-          </button>
-
-          <!-- Cards grid -->
-          <div class="flex-1">
-            <!-- Mobile title (shown on small screens) -->
-            <div class="lg:hidden text-center mb-6 w-full">
-              <h3 class="text-[24px] leading-8 font-medium">Más visitadas</h3>
-              <p class="text-sm text-global-text-muted mt-2">
-                Se actualizan con descargas y vistas.
-              </p>
+              {chip.label}
+            </button>
+          ))
+        }
+      </div>
+      <div id="planchas-content" class="w-full flex flex-col gap-9">
+        <!-- Más visitadas -->
+        <div id="section-popular" class="w-full transition-all duration-300">
+          <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h3 class="text-xl font-bold text-global-text">Más visitadas</h3>
+              <p class="mt-1 text-[13px] text-global-text-muted">Ordenadas por vistas y descargas</p>
             </div>
+            <div class="flex items-center gap-3">
+              <a
+                href="/cursos"
+                class="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-global-text hover:text-global-primary-hover transition-colors"
+              >
+                Ver todas
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+              </a>
+              <div class="flex gap-2">
+                <button
+                  id="prev-popular"
+                  type="button"
+                  class="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-global-border bg-global-card text-global-text transition hover:border-global-primary disabled:pointer-events-none disabled:opacity-40"
+                  aria-label="Planchas anteriores"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+                </button>
+                <button
+                  id="next-popular"
+                  type="button"
+                  class="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-global-border bg-global-card text-global-text transition hover:border-global-primary disabled:pointer-events-none disabled:opacity-40"
+                  aria-label="Planchas siguientes"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+                </button>
+              </div>
+            </div>
+          </div>
 
+          <div id="viewport-popular" class="planchas-viewport -my-2 overflow-hidden py-2">
             <div
               id="carousel-popular"
-              class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 w-full transition-all duration-500 min-h-[15rem]"
+              class="flex w-full gap-4 transition-transform duration-300 ease-out"
             >
               {
                 planchasPopulares.length === 0 ? (
-                  <p class="col-span-full rounded-xl border border-dashed border-global-border bg-black/10 p-6 text-center text-global-text-muted">
+                  <p class="w-full rounded-xl border border-dashed border-global-border bg-black/10 p-6 text-center text-global-text-muted">
                     Aun no hay planchas con vistas registradas.
                   </p>
                 ) : (
@@ -182,7 +216,7 @@ const homePlans = Array.from(uniqueHomeSpecialties.values());
                     const courseCode = sheet.course_code ?? "N/A";
                     return (
                       <article
-                        class="plancha-card carousel-item-popular w-full relative"
+                        class="plancha-card carousel-item-popular relative w-[236px] flex-none"
                         data-index={index}
                         data-curso={
                           sheet.course_name ?? sheet.course_code ?? "Curso"
@@ -190,18 +224,21 @@ const homePlans = Array.from(uniqueHomeSpecialties.values());
                         data-evaluacion={sheet.exam_type}
                         data-ciclo={sheet.cycle}
                         data-solucion={sheet.solution_kind ? "si" : "no"}
-                        style={index >= 3 ? "display: none;" : ""}
                       >
                         {courseCode !== "N/A" && (
                           <a
                             href={`/curso/${courseCode}`}
-                            class="absolute top-2 left-2 z-10 inline-flex items-center rounded-full bg-global-primary px-3 py-1.5 text-xs font-semibold text-black hover:bg-global-primary-hover transition-colors"
+                            class="absolute top-4 left-4 z-10 inline-flex items-center rounded-md bg-global-primary px-2 py-1 text-[11px] font-bold text-black hover:bg-global-primary-hover transition-colors"
                             onclick="event.stopPropagation();"
                           >
                             {courseCode}
                           </a>
                         )}
-                        <CardExam sheet={sheet} isLoggedIn={isLoggedIn} />
+                        <CardExam
+                          sheet={sheet}
+                          isLoggedIn={isLoggedIn}
+                          metric="views"
+                        />
                       </article>
                     );
                   })
@@ -209,81 +246,52 @@ const homePlans = Array.from(uniqueHomeSpecialties.values());
               }
             </div>
           </div>
-
-          <!-- Right arrow -->
-          <button
-            id="next-popular"
-            class="hidden md:flex items-center justify-center w-8 h-8 rounded-full bg-global-card/50 hover:bg-global-border transition-colors flex-shrink-0 cursor-pointer"
-            aria-label="Siguiente"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <polyline points="9 18 15 12 9 6"></polyline>
-            </svg>
-          </button>
-
-          <!-- Right title -->
-          <div class=" text-center hidden lg:block min-w-[110px] flex-shrink-0">
-            <h3 class="text-[20px] leading-6 font-medium">
-              Planchas<br />Populares
-            </h3>
-            <p class="text-xs text-global-text-muted mt-2 leading-relaxed">
-              Se actualizan<br />con vistas
-            </p>
-          </div>
         </div>
-      </div>
 
-      <!-- Más difíciles section -->
-      <div id="section-difficult" class="w-full transition-all duration-300">
-        <div class="flex gap-4 items-center">
-          <!-- Left arrow -->
-          <button
-            id="prev-difficult"
-            class="hidden md:flex items-center justify-center w-8 h-8 rounded-full bg-global-card/50 hover:bg-global-border transition-colors flex-shrink-0 cursor-pointer"
-            aria-label="Anterior"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <polyline points="15 18 9 12 15 6"></polyline>
-            </svg>
-          </button>
-
-          <!-- Cards grid -->
-          <div class="flex-1">
-            <!-- Mobile title (shown on small screens) -->
-            <div class="lg:hidden text-center mb-6 w-full">
-              <h3 class="text-[24px] leading-8 font-medium">Más difíciles</h3>
-              <p class="text-sm text-global-text-muted mt-2">
-                Basado en los votos de dificultad.
-              </p>
+        <!-- Más difíciles -->
+        <div id="section-difficult" class="w-full transition-all duration-300">
+          <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h3 class="text-xl font-bold text-global-text">Más difíciles</h3>
+              <p class="mt-1 text-[13px] text-global-text-muted">Según los votos de dificultad de los estudiantes</p>
             </div>
+            <div class="flex items-center gap-3">
+              <a
+                href="/cursos"
+                class="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-global-text hover:text-global-primary-hover transition-colors"
+              >
+                Ver todas
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+              </a>
+              <div class="flex gap-2">
+                <button
+                  id="prev-difficult"
+                  type="button"
+                  class="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-global-border bg-global-card text-global-text transition hover:border-global-primary disabled:pointer-events-none disabled:opacity-40"
+                  aria-label="Planchas anteriores"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+                </button>
+                <button
+                  id="next-difficult"
+                  type="button"
+                  class="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-global-border bg-global-card text-global-text transition hover:border-global-primary disabled:pointer-events-none disabled:opacity-40"
+                  aria-label="Planchas siguientes"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+                </button>
+              </div>
+            </div>
+          </div>
 
+          <div id="viewport-difficult" class="planchas-viewport -my-2 overflow-hidden py-2">
             <div
               id="carousel-difficult"
-              class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 w-full transition-all duration-500 min-h-[15rem]"
+              class="flex w-full gap-4 transition-transform duration-300 ease-out"
             >
               {
                 planchasDificiles.length === 0 ? (
-                  <p class="col-span-full rounded-xl border border-dashed border-global-border bg-black/10 p-6 text-center text-global-text-muted">
+                  <p class="w-full rounded-xl border border-dashed border-global-border bg-black/10 p-6 text-center text-global-text-muted">
                     Aun no hay votos de dificultad suficientes.
                   </p>
                 ) : (
@@ -291,7 +299,7 @@ const homePlans = Array.from(uniqueHomeSpecialties.values());
                     const courseCode = sheet.course_code ?? "N/A";
                     return (
                       <article
-                        class="plancha-card carousel-item-difficult w-full relative"
+                        class="plancha-card carousel-item-difficult relative w-[236px] flex-none"
                         data-index={index}
                         data-curso={
                           sheet.course_name ?? sheet.course_code ?? "Curso"
@@ -299,18 +307,21 @@ const homePlans = Array.from(uniqueHomeSpecialties.values());
                         data-evaluacion={sheet.exam_type}
                         data-ciclo={sheet.cycle}
                         data-solucion={sheet.solution_kind ? "si" : "no"}
-                        style={index >= 3 ? "display: none;" : ""}
                       >
                         {courseCode !== "N/A" && (
                           <a
                             href={`/curso/${courseCode}`}
-                            class="absolute top-2 left-2 z-10 inline-flex items-center rounded-full bg-global-primary px-3 py-1.5 text-xs font-semibold text-black hover:bg-global-primary-hover transition-colors"
+                            class="absolute top-4 left-4 z-10 inline-flex items-center rounded-md bg-global-primary px-2 py-1 text-[11px] font-bold text-black hover:bg-global-primary-hover transition-colors"
                             onclick="event.stopPropagation();"
                           >
                             {courseCode}
                           </a>
                         )}
-                        <CardExam sheet={sheet} isLoggedIn={isLoggedIn} />
+                        <CardExam
+                          sheet={sheet}
+                          isLoggedIn={isLoggedIn}
+                          metric="difficulty"
+                        />
                       </article>
                     );
                   })
@@ -318,39 +329,7 @@ const homePlans = Array.from(uniqueHomeSpecialties.values());
               }
             </div>
           </div>
-
-          <!-- Right arrow -->
-          <button
-            id="next-difficult"
-            class="hidden md:flex items-center justify-center w-8 h-8 rounded-full bg-global-card/50 hover:bg-global-border transition-colors flex-shrink-0 cursor-pointer"
-            aria-label="Siguiente"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <polyline points="9 18 15 12 9 6"></polyline>
-            </svg>
-          </button>
-
-          <!-- Right title -->
-          <div class="text-center hidden lg:block min-w-[110px] flex-shrink-0">
-            <h3 class="text-[20px] leading-6 font-medium">
-              Planchas<br />Difíciles
-            </h3>
-            <p class="text-xs text-global-text-muted mt-2 leading-relaxed">
-              Basado en<br />votos
-            </p>
-          </div>
         </div>
-      </div>
       </div>
 
       <!-- Empty state para búsquedas sin resultados -->
@@ -364,7 +343,7 @@ const homePlans = Array.from(uniqueHomeSpecialties.values());
         <div class="space-y-2 text-center">
           <h3 class="text-[24px] font-semibold text-global-text">Próximamente...</h3>
           <p class="text-global-text-muted text-center max-w-md">
-            Aún no tenemos planchas que coincidan con tu búsqueda.
+            Aún no tenemos planchas que coincidan con tu búsqueda o filtro.
           </p>
         </div>
       </div>
@@ -704,62 +683,161 @@ const homePlans = Array.from(uniqueHomeSpecialties.values());
     updateCarousel();
   }
 
-  /** Inicializa los tres carruseles al cargar la página */
+  /**
+  Carrusel horizontal de planchas (Más visitadas / Más difíciles).
+  Desliza por tarjeta, ignora las ocultas por la búsqueda (.hidden) o por los
+  filtros rápidos (.chip-hidden) y deshabilita las flechas en los extremos.
+  */
+  function setupSlider(key: string) {
+    const viewport = document.getElementById(`viewport-${key}`);
+    const track = document.getElementById(`carousel-${key}`);
+    const prev = document.getElementById(`prev-${key}`) as HTMLButtonElement | null;
+    const next = document.getElementById(`next-${key}`) as HTMLButtonElement | null;
+    if (!viewport || !track) return;
+
+    const GAP = 16;
+    let offset = 0;
+
+    const visibleItems = () =>
+      Array.from(
+        track.querySelectorAll<HTMLElement>(`.carousel-item-${key}`),
+      ).filter(
+        (el) =>
+          !el.classList.contains("hidden") &&
+          !el.classList.contains("chip-hidden"),
+      );
+
+    const metrics = () => {
+      const items = visibleItems();
+      const step = (items[0]?.offsetWidth ?? 236) + GAP;
+      const fit = Math.max(1, Math.floor((viewport.clientWidth + GAP) / step));
+      return { step, max: Math.max(0, items.length - fit) };
+    };
+
+    const update = () => {
+      const { step, max } = metrics();
+      offset = Math.min(Math.max(0, offset), max);
+      track.style.transform = `translateX(${-offset * step}px)`;
+      if (prev) prev.disabled = offset === 0;
+      if (next) next.disabled = offset >= max;
+      viewport.classList.toggle("fade-right", offset < max);
+    };
+
+    prev?.addEventListener("click", () => {
+      offset--;
+      update();
+    });
+    next?.addEventListener("click", () => {
+      offset++;
+      update();
+    });
+
+    // Deslizar con el dedo
+    let touchStartX = 0;
+    viewport.addEventListener(
+      "touchstart",
+      (e) => {
+        touchStartX = e.changedTouches[0].screenX;
+      },
+      { passive: true },
+    );
+    viewport.addEventListener(
+      "touchend",
+      (e) => {
+        const dist = e.changedTouches[0].screenX - touchStartX;
+        if (Math.abs(dist) > 50) {
+          offset += dist < 0 ? 1 : -1;
+          update();
+        }
+      },
+      { passive: true },
+    );
+
+    window.addEventListener("resize", update);
+    // Al cambiar búsqueda o filtros, vuelve al inicio y recalcula
+    document.addEventListener("planchas:refresh", () => {
+      offset = 0;
+      update();
+    });
+    update();
+  }
+
+  /** Inicializa los carruseles, los filtros rápidos y el estado vacío */
   document.addEventListener("DOMContentLoaded", () => {
-    // Manejar estado vacío de la búsqueda
     const planchasContent = document.getElementById("planchas-content");
     const planchasEmpty = document.getElementById("planchas-empty");
 
-    document.addEventListener("autocomplete:filtered", (e) => {
-      const { visibleCount } = (e as CustomEvent).detail;
-      
-      const sectionPopular = document.getElementById("section-popular");
-      const sectionDifficult = document.getElementById("section-difficult");
-      const popularVisible = document.querySelectorAll(".carousel-item-popular:not(.hidden)").length;
-      const difficultVisible = document.querySelectorAll(".carousel-item-difficult:not(.hidden)").length;
+    // Filtros rápidos: evalúan los data-* de cada tarjeta
+    const chipTests: Record<string, (card: HTMLElement) => boolean> = {
+      todos: () => true,
+      sol: (c) => c.dataset.solucion === "si",
+      pc: (c) => /^pc/i.test(c.dataset.evaluacion ?? ""),
+      ep: (c) => /^(ep|parcial|examen parcial)/i.test(c.dataset.evaluacion ?? ""),
+      ef: (c) => /^(ef|final|examen final)/i.test(c.dataset.evaluacion ?? ""),
+      sus: (c) => /sustit/i.test(c.dataset.evaluacion ?? ""),
+    };
+    let activeChip = "todos";
 
-      if (sectionPopular) {
-        sectionPopular.style.display = popularVisible === 0 ? "none" : "";
-      }
-      if (sectionDifficult) {
-        sectionDifficult.style.display = difficultVisible === 0 ? "none" : "";
-      }
+    /** Oculta secciones sin resultados y muestra el estado vacío si no queda nada */
+    const refreshPlanchas = () => {
+      const keys = ["popular", "difficult"];
+      let totalCards = 0;
+      let totalVisible = 0;
+      keys.forEach((key) => {
+        const section = document.getElementById(`section-${key}`);
+        const cards = document.querySelectorAll(`.carousel-item-${key}`);
+        const visible = document.querySelectorAll(
+          `.carousel-item-${key}:not(.hidden):not(.chip-hidden)`,
+        ).length;
+        totalCards += cards.length;
+        totalVisible += visible;
+        if (section) {
+          section.style.display =
+            cards.length > 0 && visible === 0 ? "none" : "";
+        }
+      });
 
       if (planchasContent && planchasEmpty) {
-        if (visibleCount === 0) {
-          planchasContent.classList.add("hidden");
-          planchasContent.classList.remove("flex");
-          planchasEmpty.classList.remove("hidden");
-          planchasEmpty.classList.add("flex");
-        } else {
-          planchasContent.classList.remove("hidden");
-          planchasContent.classList.add("flex");
-          planchasEmpty.classList.add("hidden");
-          planchasEmpty.classList.remove("flex");
-        }
+        const showEmpty = totalCards > 0 && totalVisible === 0;
+        planchasContent.classList.toggle("hidden", showEmpty);
+        planchasContent.classList.toggle("flex", !showEmpty);
+        planchasEmpty.classList.toggle("hidden", !showEmpty);
+        planchasEmpty.classList.toggle("flex", showEmpty);
       }
+      document.dispatchEvent(new CustomEvent("planchas:refresh"));
+    };
+
+    const applyChip = () => {
+      const test = chipTests[activeChip] ?? chipTests.todos;
+      document
+        .querySelectorAll<HTMLElement>(".plancha-card")
+        .forEach((card) => card.classList.toggle("chip-hidden", !test(card)));
+      document.querySelectorAll<HTMLElement>(".plancha-chip").forEach((chip) => {
+        const on = chip.dataset.chip === activeChip;
+        chip.setAttribute("aria-pressed", on ? "true" : "false");
+        chip.classList.toggle("bg-global-primary", on);
+        chip.classList.toggle("text-black", on);
+        chip.classList.toggle("border-global-primary", on);
+        chip.classList.toggle("bg-global-card", !on);
+        chip.classList.toggle("text-global-text", !on);
+        chip.classList.toggle("border-global-border", !on);
+      });
+      refreshPlanchas();
+    };
+
+    document.querySelectorAll<HTMLElement>(".plancha-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        activeChip = chip.dataset.chip ?? "todos";
+        applyChip();
+      });
     });
+    applyChip();
 
-    const popularItems = document.querySelectorAll(".carousel-item-popular");
-    const difficultItems = document.querySelectorAll(
-      ".carousel-item-difficult",
-    );
+    // La búsqueda también oculta tarjetas: reutiliza el mismo refresco
+    document.addEventListener("autocomplete:filtered", refreshPlanchas);
 
-    setupCarousel(
-      "prev-popular",
-      "next-popular",
-      "carousel-item-popular",
-      popularItems.length,
-      "carousel-popular",
-    );
-
-    setupCarousel(
-      "prev-difficult",
-      "next-difficult",
-      "carousel-item-difficult",
-      difficultItems.length,
-      "carousel-difficult",
-    );
+    setupSlider("popular");
+    setupSlider("difficult");
 
     const teacherItems = document.querySelectorAll(".carousel-item-teachers");
     setupCarousel(
@@ -771,3 +849,13 @@ const homePlans = Array.from(uniqueHomeSpecialties.values());
     );
   });
 </script>
+
+<style is:global>
+  .chip-hidden {
+    display: none;
+  }
+  .planchas-viewport.fade-right {
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
+  }
+</style>
