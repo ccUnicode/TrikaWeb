@@ -11,7 +11,7 @@ import { validateAdminSession } from '../../../lib/adminAuth';
  */
 export const POST: APIRoute = async ({ request, cookies }) => {
     try {
-        const isValid = await validateAdminSession(cookies);
+        const isValid = await validateAdminSession(cookies, ["admin", "editor"]);
         if (!isValid) {
             return new Response(
                 JSON.stringify({ ok: false, error: 'Sesión inválida' }),

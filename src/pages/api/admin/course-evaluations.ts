@@ -12,7 +12,7 @@ import { validateAdminSession } from "../../../lib/adminAuth";
  */
 export const GET: APIRoute = async ({ url, cookies }) => {
   try {
-    const isValid = await validateAdminSession(cookies);
+    const isValid = await validateAdminSession(cookies, ["admin", "editor"]);
 
     if (!isValid) {
       return Response.json(

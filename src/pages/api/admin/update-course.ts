@@ -136,7 +136,7 @@ const jsonError = (error: string, status: number): Response =>
  */
 export const PATCH: APIRoute = async ({ request, cookies }) => {
   try {
-    const isValid = await validateAdminSession(cookies);
+    const isValid = await validateAdminSession(cookies, ["admin", "editor"]);
 
     if (!isValid) {
       return jsonError("Sesión inválida", 401);

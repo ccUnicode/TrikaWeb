@@ -47,7 +47,7 @@ const isPositiveInteger = (value: number): boolean =>
  * La ruta de almacenamiento se construye como: {courseCode}/{examType}/{cycle}.pdf
  */
 export const POST: APIRoute = async ({ request, cookies }) => {
-  const isAdmin = await validateAdminSession(cookies);
+  const isAdmin = await validateAdminSession(cookies, ["admin", "editor"]);
 
   if (!isAdmin) {
     return Response.json(

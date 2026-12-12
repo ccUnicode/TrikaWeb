@@ -10,7 +10,7 @@ import { validateAdminSession } from "../../../lib/adminAuth";
  * Solo retorna calificaciones con is_hidden = false.
  */
 export const POST: APIRoute = async ({ request, cookies }) => {
-    const isValid = await validateAdminSession(cookies);
+    const isValid = await validateAdminSession(cookies, ["admin", "moderator"]);
     if (!isValid) {
         return new Response(
             JSON.stringify({ ok: false, error: "Sesión inválida" }),

@@ -439,6 +439,29 @@ Después de recuperar el servicio:
 
 ---
 
+
+## Accesos al panel de administración (roles)
+
+Desde la migración 37 el panel (`/admin`) tiene roles. La pantalla **Equipo y permisos** (solo administradores) permite crear accesos, cambiar roles, desactivar y quitar personas.
+
+| Rol | Puede |
+| --- | --- |
+| Administrador | Todo el panel, incluido Equipo y permisos, y eliminar planchas, cursos, profesores y mallas. |
+| Editor | Planchas, cursos, profesores, mallas y banner/anuncios. No elimina ni ve el equipo. |
+| Moderador | Moderación de comentarios y aportes de estudiantes. |
+
+Operación habitual:
+
+- **Alta:** Equipo y permisos → Crear acceso. El correo de acceso es `usuario@trikaweb.local`. La contraseña inicial se entrega por un canal privado; nunca por el repositorio ni por chats públicos.
+- **Baja temporal:** *Desactivar acceso*. Bloquea el inicio de sesión y las sesiones abiertas dejan de funcionar; se puede reactivar.
+- **Baja definitiva:** *Quitar del equipo* elimina el usuario de Supabase Auth.
+- **Salvaguardas:** nadie puede desactivarse, quitarse ni cambiar su propio rol, y siempre debe quedar un administrador activo.
+- **Registro:** cada alta, cambio de rol, baja y cambio del banner queda en `admin_audit_log` (se ve en la misma pantalla). No se guardan contraseñas.
+- **Recuperación:** si se pierde el acceso de todos los administradores, crear un usuario en Supabase Auth con `app_metadata = {"role": "admin"}` y agregarlo a `admin_team` con rol `admin` (Supabase → SQL Editor).
+- **Compatibilidad:** mientras la migración 37 no esté aplicada, quien tenga `app_metadata.role = "admin"` entra como administrador, como antes.
+
+Anuncios del inicio: **Banner y anuncios** administra la tabla `home_banners`. Si no hay ningún anuncio activo, la página principal muestra el banner de bienvenida estático.
+
 ## 16. Transferencia operativa
 
 Antes de una rotación de equipo, verificar la entrega de accesos a los siguientes recursos específicos:

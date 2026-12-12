@@ -1,8 +1,11 @@
 ---
 import LogoAdmin from "../assets/logo-admin.svg";
 import AdminNavIcon, { type AdminIconName } from "./icons/AdminNavIcon.astro";
+import { getAdminContext, type AdminRole } from "../lib/adminAuth";
 
 const currentPath = Astro.url.pathname;
+const adminContext = await getAdminContext(Astro.cookies);
+const currentRole: AdminRole = adminContext?.role ?? "admin";
 
 interface NavigationItem {
   href: string;
@@ -10,35 +13,23 @@ interface NavigationItem {
   icon: AdminIconName;
   showBadge?: boolean;
   badgeId?: string;
+  roles: AdminRole[];
+  exact?: boolean;
 }
 
-const navigationItems: NavigationItem[] = [
-  {
-    href: "/admin/upload",
-    label: "Panel de subida",
-    icon: "upload",
-  },
-  {
-    href: "/admin/sheets",
-    label: "Planchas",
-    icon: "sheets",
-  },
-  {
-    href: "/admin/courses",
-    label: "Cursos",
-    icon: "courses",
-  },
-  {
-    href: "/admin/teachers",
-    label: "Profesores",
-    icon: "teachers",
-  },
+const allNavigationItems: NavigationItem[] = [
+  { href: "/admin", label: "Resumen", icon: "dashboard", roles: ["admin", "editor", "moderator"], exact: true },
+  { href: "/admin/upload", label: "Panel de subida", icon: "upload", roles: ["admin", "editor"] },
+  { href: "/admin/sheets", label: "Planchas", icon: "sheets", roles: ["admin", "editor"] },
+  { href: "/admin/courses", label: "Cursos", icon: "courses", roles: ["admin", "editor"] },
+  { href: "/admin/teachers", label: "Profesores", icon: "teachers", roles: ["admin", "editor"] },
   {
     href: "/admin/moderation",
     label: "Moderación",
     icon: "moderation",
     showBadge: true,
     badgeId: "admin-sidebar-moderation-badge",
+    roles: ["admin", "moderator"],
   },
   {
     href: "/admin/contributions",
@@ -46,16 +37,21 @@ const navigationItems: NavigationItem[] = [
     icon: "contributions",
     showBadge: true,
     badgeId: "admin-sidebar-contributions-badge",
+    roles: ["admin", "moderator"],
   },
-  {
-    href: "/admin/mallas",
-    label: "Mallas",
-    icon: "curriculum",
-  },
+  { href: "/admin/mallas", label: "Mallas", icon: "curriculum", roles: ["admin", "editor"] },
+  { href: "/admin/banner", label: "Banner y anuncios", icon: "banner", roles: ["admin", "editor"] },
+  { href: "/admin/team", label: "Equipo y permisos", icon: "team", roles: ["admin"] },
 ];
 
-const isActiveRoute = (href: string): boolean => {
-  return currentPath === href || currentPath.startsWith(`${href}/`);
+const navigationItems = allNavigationItems.filter((item) =>
+  item.roles.includes(currentRole),
+);
+
+const isActiveRoute = (item: NavigationItem): boolean => {
+  const path = currentPath.length > 1 ? currentPath.replace(/\/$/, "") : currentPath;
+  if (item.exact) return path === item.href;
+  return path === item.href || path.startsWith(`${item.href}/`);
 };
 ---
 
@@ -87,7 +83,7 @@ const isActiveRoute = (href: string): boolean => {
       px-4"
   >
     <a
-      href="/admin/upload"
+      href="/admin"
       class="sidebar-brand-link
         flex min-w-0
         flex-1
@@ -224,7 +220,7 @@ const isActiveRoute = (href: string): boolean => {
     >
       {
         navigationItems.map((item) => {
-          const isActive = isActiveRoute(item.href);
+          const isActive = isActiveRoute(item);
 
           return (
             <li>

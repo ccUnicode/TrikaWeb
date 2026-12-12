@@ -8,7 +8,7 @@ const ALLOWED_TABLES = ["teacher_ratings", "sheet_feedback"] as const;
 type AllowedTable = typeof ALLOWED_TABLES[number];
 
 export const PATCH: APIRoute = async ({ request, cookies }) => {
-  const isValid = await validateAdminSession(cookies);
+  const isValid = await validateAdminSession(cookies, ["admin", "moderator"]);
   if (!isValid) {
     return Response.json(
       { ok: false, error: "Sesión inválida" },

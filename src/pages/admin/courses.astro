@@ -4,7 +4,7 @@ import AdminLayout from "../../components/AdminLayout.astro";
 import ModalConfirm from "../../components/ModalConfirm.astro";
 import { validateAdminSession } from "../../lib/adminAuth";
 
-const isAdmin = await validateAdminSession(Astro.cookies);
+const isAdmin = await validateAdminSession(Astro.cookies, ["admin", "editor"]);
 if (!isAdmin) {
   return Astro.redirect("/admin/login");
 }
