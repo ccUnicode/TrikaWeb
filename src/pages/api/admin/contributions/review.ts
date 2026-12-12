@@ -5,7 +5,7 @@ import { validateAdminSession } from '../../../../lib/adminAuth';
 import { supabaseAdmin } from '../../../../lib/supabaseAdmin';
 
 export const POST: APIRoute = async ({ request, cookies }) => {
-  const isAdmin = await validateAdminSession(cookies);
+  const isAdmin = await validateAdminSession(cookies, ["admin", "moderator"]);
   if (!isAdmin) {
     return new Response(JSON.stringify({ error: 'No autorizado' }), { status: 401 });
   }

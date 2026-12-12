@@ -1,0 +1,212 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import AdminLayout from "../../components/AdminLayout.astro";
+import { getAdminContext } from "../../lib/adminAuth";
+import { supabaseAdmin } from "../../lib/supabaseAdmin";
+import { getActiveHomeBanners } from "../../lib/homeBanners";
+
+const admin = await getAdminContext(Astro.cookies);
+if (!admin) {
+  return Astro.redirect("/admin/login");
+}
+
+const role = admin.role;
+const canEdit = role === "admin" || role === "editor";
+const canModerate = role === "admin" || role === "moderator";
+
+const count = async (query: PromiseLike<{ count: number | null }>) => {
+  try {
+    return (await query).count ?? 0;
+  } catch {
+    return 0;
+  }
+};
+
+const head = { count: "exact", head: true } as const;
+
+const [
+  sheetsVisible,
+  sheetsHidden,
+  teachersVisible,
+  teachersHidden,
+  coursesIncomplete,
+  pendingTeacherComments,
+  pendingSheetComments,
+  pendingContributions,
+  activeBanners,
+] = await Promise.all([
+  canEdit ? count(supabaseAdmin.from("sheets").select("id", head).eq("is_hidden", false)) : 0,
+  canEdit ? count(supabaseAdmin.from("sheets").select("id", head).eq("is_hidden", true)) : 0,
+  canEdit ? count(supabaseAdmin.from("teachers").select("id", head).eq("is_hidden", false)) : 0,
+  canEdit ? count(supabaseAdmin.from("teachers").select("id", head).eq("is_hidden", true)) : 0,
+  canEdit ? count(supabaseAdmin.from("courses").select("id", head).eq("status", "INCOMPLETO")) : 0,
+  canModerate
+    ? count(supabaseAdmin.from("teacher_ratings").select("id", head).eq("needs_review", true).eq("is_hidden", false))
+    : 0,
+  canModerate
+    ? count(supabaseAdmin.from("sheet_feedback").select("id", head).eq("needs_review", true).eq("is_hidden", false))
+    : 0,
+  canModerate ? count(supabaseAdmin.from("contributions").select("id", head).eq("status", "pending")) : 0,
+  canEdit ? getActiveHomeBanners().then((list) => list.length) : 0,
+]);
+
+interface Requested {
+  id: number;
+  exam_type: string;
+  cycle: string;
+  interest_count: number;
+  courses: { code: string; name: string } | { code: string; name: string }[] | null;
+}
+
+let requested: Requested[] = [];
+if (canEdit) {
+  const { data } = await supabaseAdmin
+    .from("sheets")
+    .select("id, exam_type, cycle, interest_count, courses:course_id (code, name)")
+    .is("solution_kind", null)
+    .gt("interest_count", 0)
+    .order("interest_count", { ascending: false })
+    .limit(4);
+  requested = (data ?? []) as Requested[];
+}
+
+const pendingComments = pendingTeacherComments + pendingSheetComments;
+
+interface Stat {
+  label: string;
+  value: number;
+  detail: string;
+  href: string;
+  warn: boolean;
+}
+
+const stats: Stat[] = [];
+if (canModerate) {
+  stats.push(
+    {
+      label: "Comentarios por revisar",
+      value: pendingComments,
+      detail: `${pendingTeacherComments} de profesores · ${pendingSheetComments} de planchas`,
+      href: "/admin/moderation",
+      warn: pendingComments > 0,
+    },
+    {
+      label: "Aportes por revisar",
+      value: pendingContributions,
+      detail: "Enviados por estudiantes",
+      href: "/admin/contributions",
+      warn: pendingContributions > 0,
+    },
+  );
+}
+if (canEdit) {
+  stats.push(
+    {
+      label: "Cursos incompletos",
+      value: coursesIncomplete,
+      detail: "Falta sumilla o subsistema",
+      href: "/admin/courses",
+      warn: coursesIncomplete > 0,
+    },
+    {
+      label: "Planchas visibles",
+      value: sheetsVisible,
+      detail: `${sheetsHidden} ocultas`,
+      href: "/admin/sheets",
+      warn: false,
+    },
+    {
+      label: "Profesores visibles",
+      value: teachersVisible,
+      detail: `${teachersHidden} ocultos`,
+      href: "/admin/teachers",
+      warn: false,
+    },
+    {
+      label: "Anuncios en el carrusel",
+      value: activeBanners,
+      detail: "Activos hoy en la página principal",
+      href: "/admin/banner",
+      warn: false,
+    },
+  );
+}
+
+const roleLabel: Record<string, string> = {
+  admin: "Administrador",
+  editor: "Editor",
+  moderator: "Moderador",
+};
+
+const courseOf = (r: Requested) => (Array.isArray(r.courses) ? r.courses[0] : r.courses);
+---
+
+<Layout title="Resumen | TrikaWeb Admin" variant="admin">
+  <AdminLayout
+    title="Resumen"
+    description={`Lo que necesita atención hoy · Rol: ${roleLabel[role]}`}
+  >
+    <section aria-label="Indicadores" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {
+        stats.map((s) => (
+          <a
+            href={s.href}
+            class="group rounded-2xl border border-global-border bg-global-surface p-5 transition-colors hover:border-global-primary/60"
+          >
+            <div class="text-sm font-medium text-global-text-muted">{s.label}</div>
+            <div class="mt-2 flex items-baseline gap-3">
+              <span class="text-3xl font-bold text-global-text">{s.value}</span>
+              {s.warn && (
+                <span class="rounded-md bg-amber-500/15 px-2 py-0.5 text-xs font-bold text-amber-400">
+                  Por atender
+                </span>
+              )}
+            </div>
+            <div class="mt-1 text-sm text-global-text-muted">{s.detail}</div>
+          </a>
+        ))
+      }
+    </section>
+
+    {
+      canEdit && (
+        <section
+          aria-label="Solucionarios más solicitados"
+          class="mt-8 rounded-2xl border border-global-border bg-global-surface p-5 sm:p-6"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-lg font-semibold text-global-text">Solucionarios más solicitados</h2>
+            <a href="/admin/upload" class="text-sm font-semibold text-global-primary hover:underline">
+              Subir un solucionario
+            </a>
+          </div>
+
+          {requested.length === 0 ? (
+            <p class="mt-4 text-sm text-global-text-muted">
+              Todavía nadie ha pedido un solucionario.
+            </p>
+          ) : (
+            <ol class="mt-4 divide-y divide-global-border">
+              {requested.map((r, i) => (
+                <li class="flex flex-wrap items-center gap-3 py-3">
+                  <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-global-bg text-sm font-bold text-global-text">
+                    {i + 1}
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <div class="text-sm font-semibold text-global-text">
+                      {courseOf(r)?.code} · {r.exam_type} · {r.cycle}
+                    </div>
+                    <div class="text-sm text-global-text-muted">{courseOf(r)?.name}</div>
+                  </div>
+                  <span class="text-sm font-semibold text-global-text-muted">
+                    {r.interest_count} {r.interest_count === 1 ? "solicitud" : "solicitudes"}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )
+    }
+  </AdminLayout>
+</Layout>

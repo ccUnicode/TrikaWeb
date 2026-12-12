@@ -7,7 +7,7 @@ import CurriculumBuilder from "../../../../components/Malla/CurriculumBuilder";
 import { supabaseAdmin } from "../../../../lib/supabaseAdmin";
 import { validateAdminSession } from "../../../../lib/adminAuth";
 
-const isValid = await validateAdminSession(Astro.cookies);
+const isValid = await validateAdminSession(Astro.cookies, ["admin", "editor"]);
 if (!isValid) {
   return Astro.redirect("/admin/login");
 }

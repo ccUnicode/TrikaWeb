@@ -1,0 +1,295 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import AdminLayout from "../../components/AdminLayout.astro";
+import { validateAdminSession } from "../../lib/adminAuth";
+
+const isAdmin = await validateAdminSession(Astro.cookies, ["admin"]);
+if (!isAdmin) {
+  return Astro.redirect("/admin/login");
+}
+
+const field =
+  "w-full rounded-xl border border-global-border bg-global-bg px-4 py-2.5 text-sm text-global-text outline-none transition-colors focus:border-global-primary focus:ring-1 focus:ring-global-primary";
+const label = "mb-1.5 block text-sm font-medium text-global-text-muted";
+---
+
+<Layout title="Equipo y permisos | TrikaWeb Admin" variant="admin">
+  <AdminLayout
+    title="Equipo y permisos"
+    description="Quién puede entrar al panel y qué puede hacer cada persona"
+  >
+    <div class="space-y-6">
+      <section aria-label="Crear acceso" class="rounded-2xl border border-global-border bg-global-surface p-5 sm:p-6">
+        <h2 class="text-lg font-semibold text-global-text">Crear acceso</h2>
+        <p class="mt-1 text-sm text-global-text-muted">
+          El correo de acceso será <span class="font-semibold text-global-text">usuario@trikaweb.local</span>.
+          Comparte la contraseña inicial por un canal privado; la persona debería cambiarla al entrar.
+        </p>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div>
+            <label class={label} for="t-user">Usuario *</label>
+            <input id="t-user" type="text" autocomplete="off" placeholder="nombre.apellido" class={field} />
+          </div>
+          <div>
+            <label class={label} for="t-name">Nombre (opcional)</label>
+            <input id="t-name" type="text" autocomplete="off" maxlength="80" class={field} />
+          </div>
+          <div>
+            <label class={label} for="t-role">Rol *</label>
+            <select id="t-role" class={field + " [color-scheme:dark]"}>
+              <option value="moderator">Moderador</option>
+              <option value="editor" selected>Editor</option>
+              <option value="admin">Administrador</option>
+            </select>
+          </div>
+          <div>
+            <label class={label} for="t-pass">Contraseña inicial * (mín. 10)</label>
+            <input id="t-pass" type="password" autocomplete="new-password" class={field} />
+          </div>
+        </div>
+        <p id="team-form-error" class="mt-4 hidden rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300" role="alert"></p>
+        <div class="mt-4 flex justify-end">
+          <button id="team-create" type="button" class="min-h-11 rounded-xl bg-global-primary px-6 text-sm font-bold text-black transition hover:bg-global-primary-hover disabled:opacity-50">
+            Crear acceso
+          </button>
+        </div>
+      </section>
+
+      <section aria-label="Equipo" class="rounded-2xl border border-global-border bg-global-surface p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-lg font-semibold text-global-text">Equipo</h2>
+          <p id="team-status" class="text-sm text-global-text-muted" role="status">Cargando…</p>
+        </div>
+        <ul id="team-list" class="mt-4 divide-y divide-global-border"></ul>
+      </section>
+
+      <section aria-label="Qué puede hacer cada rol" class="rounded-2xl border border-global-border bg-global-surface p-5 sm:p-6">
+        <h2 class="text-lg font-semibold text-global-text">Qué puede hacer cada rol</h2>
+        <dl class="mt-4 grid gap-4 md:grid-cols-3">
+          <div class="rounded-xl border border-global-border bg-global-bg p-4">
+            <dt class="font-semibold text-global-text">Administrador</dt>
+            <dd class="mt-1 text-sm text-global-text-muted">Todo el panel, incluido este equipo, y puede eliminar planchas, cursos, profesores y mallas.</dd>
+          </div>
+          <div class="rounded-xl border border-global-border bg-global-bg p-4">
+            <dt class="font-semibold text-global-text">Editor</dt>
+            <dd class="mt-1 text-sm text-global-text-muted">Sube y gestiona planchas, cursos, profesores, mallas y el banner. No elimina ni ve este equipo.</dd>
+          </div>
+          <div class="rounded-xl border border-global-border bg-global-bg p-4">
+            <dt class="font-semibold text-global-text">Moderador</dt>
+            <dd class="mt-1 text-sm text-global-text-muted">Revisa comentarios y aportes de estudiantes. No toca planchas, cursos ni profesores.</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section aria-label="Actividad reciente" class="rounded-2xl border border-global-border bg-global-surface p-5 sm:p-6">
+        <h2 class="text-lg font-semibold text-global-text">Actividad reciente</h2>
+        <ul id="team-log" class="mt-4 divide-y divide-global-border text-sm"></ul>
+      </section>
+    </div>
+  </AdminLayout>
+</Layout>
+
+<script>
+  type Member = {
+    user_id: string;
+    email: string;
+    display_name: string | null;
+    role: "admin" | "editor" | "moderator";
+    is_active: boolean;
+    created_at: string;
+  };
+  type LogRow = { id: number; actor_email: string | null; action: string; target: string; created_at: string };
+
+  const ROLE_LABEL = { admin: "Administrador", editor: "Editor", moderator: "Moderador" } as const;
+  const ACTION_LABEL: Record<string, string> = {
+    "team.create": "creó el acceso de",
+    "team.role": "cambió el rol de",
+    "team.disable": "desactivó el acceso de",
+    "team.enable": "reactivó el acceso de",
+    "team.remove": "quitó del equipo a",
+    "team.password": "restableció la contraseña de",
+    "banner.create": "creó el anuncio",
+    "banner.update": "editó el anuncio",
+    "banner.enable": "activó el anuncio",
+    "banner.disable": "pausó el anuncio",
+    "banner.delete": "eliminó el anuncio",
+    "banner.reorder": "reordenó los anuncios",
+  };
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const listEl = $("team-list");
+  const logEl = $("team-log");
+  const statusEl = $("team-status");
+  const formError = $("team-form-error");
+  const createBtn = $<HTMLButtonElement>("team-create");
+
+  let me = "";
+  let pendingRemove: string | null = null;
+  let resetFor: string | null = null;
+
+  const api = async (method: string, body?: unknown) => {
+    const response = await fetch("/api/admin/team", {
+      method,
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const data = await response.json().catch(() => ({ ok: false, error: "Respuesta inválida" }));
+    if (!response.ok || !data.ok) throw new Error(data.error || "No se pudo completar la acción");
+    return data;
+  };
+
+  const el = (tag: string, cls = "", text = "") => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text) node.textContent = text;
+    return node;
+  };
+
+  const btn = (text: string, cls: string, onClick: () => void, label?: string) => {
+    const b = el("button", `min-h-11 rounded-xl border px-3 text-sm font-semibold transition-colors ${cls}`, text) as HTMLButtonElement;
+    b.type = "button";
+    if (label) b.setAttribute("aria-label", label);
+    b.addEventListener("click", onClick);
+    return b;
+  };
+
+  const when = (iso: string) =>
+    new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
+
+  async function act(action: () => Promise<unknown>, message: string) {
+    try {
+      await action();
+      pendingRemove = null;
+      resetFor = null;
+      await load();
+      statusEl.textContent = message;
+    } catch (error) {
+      statusEl.textContent = (error as Error).message;
+    }
+  }
+
+  function renderMembers(members: Member[]) {
+    listEl.replaceChildren();
+    const activeAdmins = members.filter((m) => m.role === "admin" && m.is_active).length;
+    statusEl.textContent = `${members.filter((m) => m.is_active).length} activos · ${members.filter((m) => !m.is_active).length} desactivados`;
+
+    members.forEach((m) => {
+      const isMe = m.user_id === me;
+      const li = el("li", "py-4");
+      const row = el("div", "flex flex-wrap items-center gap-3");
+      const info = el("div", "min-w-0 flex-1");
+      const name = el("div", "flex flex-wrap items-center gap-2");
+      name.append(el("span", "font-semibold text-global-text", m.display_name || m.email));
+      if (isMe) name.append(el("span", "rounded-md bg-global-bg px-2 py-0.5 text-xs font-bold text-global-text-muted", "Tú"));
+      name.append(el("span", `rounded-md px-2 py-0.5 text-xs font-bold ${m.is_active ? "bg-green-500/15 text-green-400" : "bg-amber-500/15 text-amber-400"}`, m.is_active ? "Activo" : "Acceso desactivado"));
+      info.append(name, el("div", "text-sm text-global-text-muted", m.email));
+      row.append(info);
+
+      const select = el("select", "min-h-11 rounded-xl border border-global-border bg-global-bg px-3 text-sm text-global-text [color-scheme:dark]") as HTMLSelectElement;
+      select.setAttribute("aria-label", `Rol de ${m.display_name || m.email}`);
+      (Object.keys(ROLE_LABEL) as (keyof typeof ROLE_LABEL)[]).forEach((r) => {
+        const o = el("option", "", ROLE_LABEL[r]) as HTMLOptionElement;
+        o.value = r;
+        o.selected = r === m.role;
+        select.append(o);
+      });
+      select.disabled = isMe || (m.role === "admin" && m.is_active && activeAdmins <= 1);
+      select.addEventListener("change", () =>
+        act(() => api("PATCH", { user_id: m.user_id, role: select.value }), "Rol actualizado").finally(load),
+      );
+      row.append(select);
+      li.append(row);
+
+      const actions = el("div", "mt-3 flex flex-wrap items-center gap-2");
+      if (!isMe) {
+        actions.append(
+          m.is_active
+            ? btn("Desactivar acceso", "border-amber-500/50 text-amber-300 hover:bg-amber-500/10", () => act(() => api("PATCH", { user_id: m.user_id, is_active: false }), "Acceso desactivado"))
+            : btn("Reactivar acceso", "border-green-500/50 text-green-400 hover:bg-green-500/10", () => act(() => api("PATCH", { user_id: m.user_id, is_active: true }), "Acceso reactivado")),
+        );
+      }
+      actions.append(btn("Restablecer contraseña", "border-global-border text-global-text hover:border-global-primary/60", () => { resetFor = m.user_id; pendingRemove = null; renderMembers(members); }));
+      if (!isMe) {
+        if (pendingRemove === m.user_id) {
+          actions.append(
+            el("span", "text-sm text-red-300", "Se elimina su acceso. ¿Continuar?"),
+            btn("Sí, quitar", "border-red-500/60 bg-red-500/15 text-red-300", () => act(() => api("DELETE", { user_id: m.user_id }), "Persona quitada del equipo")),
+            btn("Cancelar", "border-global-border text-global-text-muted", () => { pendingRemove = null; renderMembers(members); }),
+          );
+        } else {
+          actions.append(btn("Quitar del equipo", "border-red-500/40 text-red-400 hover:bg-red-500/10", () => { pendingRemove = m.user_id; resetFor = null; renderMembers(members); }));
+        }
+      }
+      li.append(actions);
+
+      if (resetFor === m.user_id) {
+        const form = el("div", "mt-3 flex flex-wrap items-end gap-3");
+        const wrap = el("div", "min-w-[220px] flex-1");
+        const lab = el("label", "mb-1.5 block text-sm font-medium text-global-text-muted", "Nueva contraseña (mín. 10)");
+        const pw = el("input", "w-full rounded-xl border border-global-border bg-global-bg px-4 py-2.5 text-sm text-global-text outline-none focus:border-global-primary") as HTMLInputElement;
+        pw.type = "password";
+        pw.autocomplete = "new-password";
+        pw.id = `pw-${m.user_id}`;
+        lab.setAttribute("for", pw.id);
+        wrap.append(lab, pw);
+        form.append(wrap, btn("Guardar contraseña", "border-global-primary/60 text-global-primary", () => act(() => api("PATCH", { user_id: m.user_id, password: pw.value }), "Contraseña restablecida")));
+        li.append(form);
+      }
+      listEl.append(li);
+    });
+  }
+
+  function renderLog(log: LogRow[]) {
+    logEl.replaceChildren();
+    if (!log.length) {
+      logEl.append(el("li", "py-3 text-global-text-muted", "Todavía no hay actividad registrada."));
+      return;
+    }
+    log.forEach((r) => {
+      const li = el("li", "flex flex-wrap gap-x-2 gap-y-1 py-3");
+      li.append(
+        el("span", "font-semibold text-global-text", r.actor_email || "Sistema"),
+        el("span", "text-global-text-muted", `${ACTION_LABEL[r.action] ?? r.action} ${r.target.replace(/^(team|banner):/, "")}`),
+        el("span", "ml-auto text-global-text-muted", when(r.created_at)),
+      );
+      logEl.append(li);
+    });
+  }
+
+  async function load() {
+    try {
+      const data = await api("GET");
+      me = data.me;
+      renderMembers(data.members);
+      renderLog(data.log);
+    } catch (error) {
+      statusEl.textContent = (error as Error).message;
+    }
+  }
+
+  createBtn.addEventListener("click", async () => {
+    formError.classList.add("hidden");
+    createBtn.disabled = true;
+    try {
+      await api("POST", {
+        username: $<HTMLInputElement>("t-user").value,
+        display_name: $<HTMLInputElement>("t-name").value,
+        role: $<HTMLSelectElement>("t-role").value,
+        password: $<HTMLInputElement>("t-pass").value,
+      });
+      $<HTMLInputElement>("t-user").value = "";
+      $<HTMLInputElement>("t-name").value = "";
+      $<HTMLInputElement>("t-pass").value = "";
+      await load();
+      statusEl.textContent = "Acceso creado";
+    } catch (error) {
+      formError.textContent = (error as Error).message;
+      formError.classList.remove("hidden");
+    } finally {
+      createBtn.disabled = false;
+    }
+  });
+
+  load();
+</script>

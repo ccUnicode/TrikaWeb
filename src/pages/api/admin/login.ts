@@ -29,7 +29,7 @@ export const POST: APIRoute = async ({ request, redirect, cookies }) => {
             maxAge: 60 * 60 * 12, // 12 hours
         });
 
-        return redirect("/admin/upload");
+        return redirect("/admin");
     } catch (error) {
         console.error("Login error:", error);
         return redirect("/admin/login?error=1");

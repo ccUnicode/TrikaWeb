@@ -146,7 +146,7 @@ export const GET: APIRoute = () =>
   );
 
 export const POST: APIRoute = async ({ request, cookies }) => {
-  const isAdmin = await validateAdminSession(cookies);
+  const isAdmin = await validateAdminSession(cookies, ["admin", "editor"]);
 
   if (!isAdmin) {
     return Response.json(

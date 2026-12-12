@@ -1,0 +1,316 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import AdminLayout from "../../components/AdminLayout.astro";
+import { validateAdminSession } from "../../lib/adminAuth";
+
+const isAllowed = await validateAdminSession(Astro.cookies, ["admin", "editor"]);
+if (!isAllowed) {
+  return Astro.redirect("/admin/login");
+}
+
+const field =
+  "w-full rounded-xl border border-global-border bg-global-bg px-4 py-2.5 text-sm text-global-text outline-none transition-colors focus:border-global-primary focus:ring-1 focus:ring-global-primary";
+const label = "mb-1.5 block text-sm font-medium text-global-text-muted";
+---
+
+<Layout title="Banner y anuncios | TrikaWeb Admin" variant="admin">
+  <AdminLayout
+    title="Banner y anuncios"
+    description="Anuncios del carrusel de la página principal: actívalos, prográmalos o quítalos"
+  >
+    <div class="flex flex-col gap-6 xl:flex-row xl:items-start">
+      <section aria-label="Anuncios" class="min-w-0 flex-1 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p id="banner-summary" class="text-sm text-global-text-muted" role="status">Cargando…</p>
+          <button
+            id="banner-new"
+            type="button"
+            class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-global-primary px-5 text-sm font-bold text-black transition hover:bg-global-primary-hover"
+          >
+            + Nuevo anuncio
+          </button>
+        </div>
+
+        <p id="banner-warning" class="hidden rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-300"></p>
+
+        <ul id="banner-list" class="space-y-3" aria-live="polite"></ul>
+
+        <p class="text-sm text-global-text-muted">
+          Si ningún anuncio está activo, la página principal muestra el banner de bienvenida de siempre.
+          Cambia cada 8 segundos y se pausa al pasar el cursor.
+        </p>
+      </section>
+
+      <section
+        id="banner-editor"
+        aria-label="Editor de anuncio"
+        class="hidden w-full shrink-0 space-y-4 rounded-2xl border border-global-primary/60 bg-global-surface p-5 sm:p-6 xl:w-[420px]"
+      >
+        <div class="flex items-center justify-between gap-3">
+          <h2 id="editor-heading" class="text-lg font-semibold text-global-text">Nuevo anuncio</h2>
+          <button id="editor-close" type="button" class="min-h-11 rounded-xl border border-global-border px-4 text-sm font-semibold text-global-text-muted hover:text-global-text">
+            Cerrar
+          </button>
+        </div>
+
+        <div>
+          <label class={label} for="b-title">Título *</label>
+          <input id="b-title" type="text" maxlength="80" class={field} />
+        </div>
+        <div>
+          <label class={label} for="b-highlight">Título destacado (en verde)</label>
+          <input id="b-highlight" type="text" maxlength="80" class={field} />
+        </div>
+        <div>
+          <label class={label} for="b-body">Texto</label>
+          <textarea id="b-body" rows="3" maxlength="220" class={field}></textarea>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class={label} for="b-cta-label">Texto del botón</label>
+            <input id="b-cta-label" type="text" maxlength="30" class={field} />
+          </div>
+          <div>
+            <label class={label} for="b-cta-href">Enlace del botón</label>
+            <input id="b-cta-href" type="text" placeholder="/profesores o https://…" class={field} />
+          </div>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class={label} for="b-start">Empieza el</label>
+            <input id="b-start" type="date" class={field} />
+          </div>
+          <div>
+            <label class={label} for="b-end">Termina el</label>
+            <input id="b-end" type="date" class={field} />
+          </div>
+        </div>
+        <div>
+          <label class={label} for="b-image">Imagen (ruta o enlace https)</label>
+          <input id="b-image" type="text" placeholder="/img/mascota.png" class={field} />
+          <p class="mt-1 text-xs text-global-text-muted">
+            Por ahora se indica la ruta de una imagen ya publicada en el sitio. La subida de archivos llega en una etapa posterior.
+          </p>
+        </div>
+        <div>
+          <label class={label} for="b-alt">Descripción de la imagen (texto alternativo)</label>
+          <input id="b-alt" type="text" maxlength="140" class={field} />
+        </div>
+
+        <p id="editor-error" class="hidden rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300" role="alert"></p>
+
+        <div class="flex flex-wrap justify-end gap-3 border-t border-global-border pt-4">
+          <button id="editor-save" type="button" class="min-h-11 rounded-xl bg-global-primary px-6 text-sm font-bold text-black transition hover:bg-global-primary-hover disabled:opacity-50">
+            Guardar anuncio
+          </button>
+        </div>
+      </section>
+    </div>
+  </AdminLayout>
+</Layout>
+
+<script>
+  type Banner = {
+    id: number;
+    kind: "welcome" | "announcement";
+    title: string;
+    highlight: string | null;
+    body: string | null;
+    cta_label: string | null;
+    cta_href: string | null;
+    image_url: string | null;
+    image_alt: string | null;
+    is_active: boolean;
+    starts_on: string | null;
+    ends_on: string | null;
+    status: "active" | "scheduled" | "paused" | "finished";
+  };
+
+  const STATUS: Record<Banner["status"], { label: string; cls: string }> = {
+    active: { label: "En el carrusel", cls: "bg-green-500/15 text-green-400" },
+    scheduled: { label: "Programado", cls: "bg-blue-500/15 text-blue-300" },
+    paused: { label: "Pausado", cls: "bg-global-bg text-global-text-muted" },
+    finished: { label: "Finalizado", cls: "bg-amber-500/15 text-amber-400" },
+  };
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const list = $("banner-list");
+  const summary = $("banner-summary");
+  const warning = $("banner-warning");
+  const editor = $("banner-editor");
+  const editorError = $("editor-error");
+  const saveBtn = $<HTMLButtonElement>("editor-save");
+
+  let banners: Banner[] = [];
+  let editingId: number | null = null;
+  let pendingDelete: number | null = null;
+
+  const api = async (method: string, body?: unknown) => {
+    const response = await fetch("/api/admin/banners", {
+      method,
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const data = await response.json().catch(() => ({ ok: false, error: "Respuesta inválida" }));
+    if (!response.ok || !data.ok) throw new Error(data.error || "No se pudo completar la acción");
+    return data;
+  };
+
+  const el = (tag: string, cls = "", text = "") => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text) node.textContent = text;
+    return node;
+  };
+
+  const fmt = (d: string | null) => (d ? d.split("-").reverse().join("/") : "");
+
+  function btn(text: string, cls: string, onClick: () => void, label?: string, disabled = false) {
+    const b = el("button", `min-h-11 rounded-xl border px-3 text-sm font-semibold transition-colors disabled:opacity-40 ${cls}`, text) as HTMLButtonElement;
+    b.type = "button";
+    b.disabled = disabled;
+    if (label) b.setAttribute("aria-label", label);
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  function render() {
+    list.replaceChildren();
+    const active = banners.filter((b) => b.status === "active").length;
+    const scheduled = banners.filter((b) => b.status === "scheduled").length;
+    const paused = banners.filter((b) => b.status === "paused").length;
+    summary.textContent = `${active} en el carrusel · ${scheduled} programados · ${paused} pausados`;
+    warning.classList.toggle("hidden", active <= 5);
+    warning.textContent = active > 5 ? `Hay ${active} anuncios activos. Con más de 5 el carrusel se vuelve largo y pocos llegan a verse.` : "";
+
+    banners.forEach((b, index) => {
+      const li = el("li", "rounded-2xl border border-global-border bg-global-surface p-4");
+      const top = el("div", "flex flex-wrap items-start gap-3");
+      const info = el("div", "min-w-0 flex-1");
+      const titleRow = el("div", "flex flex-wrap items-center gap-2");
+      titleRow.append(el("span", "font-semibold text-global-text", b.title));
+      if (b.highlight) titleRow.append(el("span", "font-semibold text-global-primary", b.highlight));
+      info.append(titleRow);
+      const meta = el("div", "mt-1 flex flex-wrap items-center gap-2 text-sm text-global-text-muted");
+      meta.append(el("span", `rounded-md px-2 py-0.5 text-xs font-bold ${STATUS[b.status].cls}`, STATUS[b.status].label));
+      if (b.kind === "welcome") meta.append(el("span", "", "Banner de bienvenida"));
+      if (b.starts_on || b.ends_on) meta.append(el("span", "", `${b.starts_on ? "desde " + fmt(b.starts_on) : ""}${b.starts_on && b.ends_on ? " " : ""}${b.ends_on ? "hasta " + fmt(b.ends_on) : ""}`));
+      info.append(meta);
+      if (b.body) info.append(el("p", "mt-2 text-sm text-global-text-muted", b.body));
+      top.append(info);
+
+      const toggle = el("button", "relative inline-flex h-11 w-14 shrink-0 items-center") as HTMLButtonElement;
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", String(b.is_active));
+      toggle.setAttribute("aria-label", `${b.is_active ? "Pausar" : "Activar"} ${b.title}`);
+      const track = el("span", `block h-6 w-11 rounded-full transition-colors ${b.is_active ? "bg-global-primary" : "bg-global-border"}`);
+      const knob = el("span", `absolute top-[13px] h-[18px] w-[18px] rounded-full bg-white transition-all ${b.is_active ? "left-[29px]" : "left-[5px]"}`);
+      toggle.append(track, knob);
+      toggle.addEventListener("click", () => run(() => api("PATCH", { id: b.id, is_active: !b.is_active })));
+      top.append(toggle);
+      li.append(top);
+
+      const actions = el("div", "mt-3 flex flex-wrap items-center gap-2");
+      actions.append(
+        btn("Subir", "border-global-border text-global-text-muted hover:text-global-text", () => move(index, -1), `Subir ${b.title}`, index === 0),
+        btn("Bajar", "border-global-border text-global-text-muted hover:text-global-text", () => move(index, 1), `Bajar ${b.title}`, index === banners.length - 1),
+        btn("Editar", "border-global-border text-global-text hover:border-global-primary/60", () => openEditor(b)),
+      );
+      if (b.kind !== "welcome") {
+        if (pendingDelete === b.id) {
+          actions.append(
+            el("span", "text-sm text-red-300", "¿Eliminar este anuncio?"),
+            btn("Sí, eliminar", "border-red-500/60 bg-red-500/15 text-red-300", () => run(() => api("DELETE", { id: b.id }), "Anuncio eliminado")),
+            btn("Cancelar", "border-global-border text-global-text-muted", () => { pendingDelete = null; render(); }),
+          );
+        } else {
+          actions.append(btn("Eliminar", "border-red-500/40 text-red-400 hover:bg-red-500/10", () => { pendingDelete = b.id; render(); }));
+        }
+      }
+      li.append(actions);
+      list.append(li);
+    });
+  }
+
+  async function load() {
+    try {
+      const data = await api("GET");
+      banners = data.banners;
+      render();
+    } catch (error) {
+      summary.textContent = (error as Error).message;
+    }
+  }
+
+  async function run(action: () => Promise<unknown>, okMessage?: string) {
+    try {
+      await action();
+      pendingDelete = null;
+      await load();
+      if (okMessage) summary.textContent = okMessage;
+    } catch (error) {
+      summary.textContent = (error as Error).message;
+    }
+  }
+
+  function move(index: number, delta: number) {
+    const next = index + delta;
+    if (next < 0 || next >= banners.length) return;
+    const ids = banners.map((b) => b.id);
+    [ids[index], ids[next]] = [ids[next], ids[index]];
+    run(() => api("PATCH", { ids }));
+  }
+
+  const input = (id: string) => $<HTMLInputElement>(id);
+
+  function openEditor(b?: Banner) {
+    editingId = b?.id ?? null;
+    $("editor-heading").textContent = b ? "Editar anuncio" : "Nuevo anuncio";
+    input("b-title").value = b?.title ?? "";
+    input("b-highlight").value = b?.highlight ?? "";
+    $<HTMLTextAreaElement>("b-body").value = b?.body ?? "";
+    input("b-cta-label").value = b?.cta_label ?? "";
+    input("b-cta-href").value = b?.cta_href ?? "";
+    input("b-start").value = b?.starts_on ?? "";
+    input("b-end").value = b?.ends_on ?? "";
+    input("b-image").value = b?.image_url ?? "";
+    input("b-alt").value = b?.image_alt ?? "";
+    editorError.classList.add("hidden");
+    editor.classList.remove("hidden");
+    input("b-title").focus();
+  }
+
+  $("banner-new").addEventListener("click", () => openEditor());
+  $("editor-close").addEventListener("click", () => editor.classList.add("hidden"));
+
+  saveBtn.addEventListener("click", async () => {
+    editorError.classList.add("hidden");
+    saveBtn.disabled = true;
+    try {
+      await api("POST", {
+        id: editingId ?? undefined,
+        title: input("b-title").value,
+        highlight: input("b-highlight").value,
+        body: $<HTMLTextAreaElement>("b-body").value,
+        cta_label: input("b-cta-label").value,
+        cta_href: input("b-cta-href").value,
+        starts_on: input("b-start").value,
+        ends_on: input("b-end").value,
+        image_url: input("b-image").value,
+        image_alt: input("b-alt").value,
+      });
+      editor.classList.add("hidden");
+      await load();
+      summary.textContent = editingId ? "Anuncio guardado" : "Anuncio creado (queda pausado hasta que lo actives)";
+    } catch (error) {
+      editorError.textContent = (error as Error).message;
+      editorError.classList.remove("hidden");
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  load();
+</script>

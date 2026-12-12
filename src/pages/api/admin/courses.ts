@@ -80,7 +80,7 @@ const jsonError = (error: string, status: number): Response =>
  */
 export const POST: APIRoute = async ({ request, cookies }) => {
   try {
-    const isAdmin = await validateAdminSession(cookies);
+    const isAdmin = await validateAdminSession(cookies, ["admin", "editor"]);
 
     if (!isAdmin) {
       return jsonError("Sesión inválida", 401);

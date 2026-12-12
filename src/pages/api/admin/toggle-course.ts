@@ -10,7 +10,7 @@ import { validateAdminSession } from '../../../lib/adminAuth';
  */
 export const PATCH: APIRoute = async ({ request, cookies }) => {
     try {
-        const isValid = await validateAdminSession(cookies);
+        const isValid = await validateAdminSession(cookies, ["admin", "editor"]);
         if (!isValid) {
             return Response.json({ ok: false, error: 'Sesión inválida' }, { status: 401 });
         }

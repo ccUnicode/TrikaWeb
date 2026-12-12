@@ -22,7 +22,7 @@ interface ResetInterestBody {
  * Requiere una sesión administrativa válida.
  */
 export const POST: APIRoute = async ({ request, cookies }) => {
-  const isAdmin = await validateAdminSession(cookies);
+  const isAdmin = await validateAdminSession(cookies, ["admin", "editor"]);
 
   if (!isAdmin) {
     return Response.json(
